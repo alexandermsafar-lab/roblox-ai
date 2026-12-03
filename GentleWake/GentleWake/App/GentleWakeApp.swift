@@ -12,7 +12,7 @@ struct GentleWakeApp: App {
                 .environment(router)
                 .preferredColorScheme(.dark)
                 .tint(Theme.amber)
-                .foregroundStyle(Theme.cream)
+                .foregroundStyle(Theme.ivory)
         }
     }
 }
@@ -37,7 +37,7 @@ struct RootView: View {
                     .transition(.opacity)
             }
         }
-        .animation(.easeInOut(duration: 0.8), value: router.screen)
+        .animation(Theme.Motion.screen, value: router.screen)
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { router.consumePendingMorning() }
         }

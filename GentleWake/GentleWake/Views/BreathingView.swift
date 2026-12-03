@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// Four rounds of calm-but-energising breathing (in 4s, hold 2s, out 6s),
-/// guided by an expanding circle and soft haptics, so you can follow it
-/// with your eyes half closed.
+/// Four slow breaths (in 4s, hold 2s, out 6s), guided by a softly growing
+/// glow and gentle haptics. With Reduce Motion the glow fades instead of growing.
 struct BreathingView: View {
     var onFinish: () -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @State private var scale: CGFloat = 0.45
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var expanded = false
     @State private var instruction = "Get comfortable"
     @State private var round = 0
     @State private var finished = false
@@ -15,32 +15,38 @@ struct BreathingView: View {
     private let rounds = 4
 
     var body: some View {
-        VStack(spacing: 40) {
-            Text(finished ? "Nicely done" : "Round \(max(round, 1)) of \(rounds)")
-                .font(.headline)
-                .foregroundStyle(.secondary)
+        VStack(spacing: Theme.Space.xl) {
+            Text(finished ? "Nicely done." : "Breath \(max(round, 1)) of \(rounds)")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Theme.warmGrey)
 
             ZStack {
                 Circle()
-                    .fill(RadialGradient(colors: [Theme.amber.opacity(0.85), Theme.rose.opacity(0.45), .clear], center: .center, startRadius: 10, endRadius: 170))
+                    .fill(RadialGradient(
+                        colors: [Theme.amber.opacity(0.75), Theme.ember.opacity(0.3), .clear],
+                        center: .center, startRadius: 10, endRadius: 170
+                    ))
                     .frame(width: 320, height: 320)
-                    .scaleEffect(scale)
+                    .scaleEffect(reduceMotion ? 0.9 : (expanded ? 1 : 0.5))
+                    .opacity(reduceMotion ? (expanded ? 1 : 0.35) : 1)
                 Text(instruction)
-                    .font(.system(.title, design: .rounded).weight(.medium))
-                    .foregroundStyle(Theme.cream)
+                    .font(.system(.title2, design: .rounded).weight(.medium))
+                    .foregroundStyle(Theme.ivory)
                     .contentTransition(.opacity)
             }
             .frame(height: 340)
+            .accessibilityElement(children: .combine)
 
             Button(finished ? "Done" : "Skip") {
                 onFinish()
                 dismiss()
             }
-            .font(.headline)
+            .font(.gwButton)
+            .frame(minWidth: 96, minHeight: 44)
         }
-        .padding()
+        .padding(Theme.margin)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(ZStack { Theme.night; Theme.plum.opacity(0.4) }.ignoresSafeArea())
+        .background(Theme.backdrop)
         .task { await breathe() }
     }
 
@@ -52,22 +58,24 @@ struct BreathingView: View {
             guard !Task.isCancelled else { return }
             round = r
 
-            soft.impactOccurred(intensity: 0.7)
-            withAnimation(.easeInOut(duration: 0.3)) { instruction = "Breathe in" }
-            withAnimation(.easeInOut(duration: 4)) { scale = 1 }
+            soft.impactOccurred(intensity: 0.6)
+            withAnimation(Theme.Motion.small) { instruction = "Breathe in" }
+            withAnimation(.easeInOut(duration: 4)) { expanded = true }
             try? await Task.sleep(for: .seconds(4))
 
-            withAnimation(.easeInOut(duration: 0.3)) { instruction = "Hold" }
+            withAnimation(Theme.Motion.small) { instruction = "Hold" }
             try? await Task.sleep(for: .seconds(2))
 
-            soft.impactOccurred(intensity: 0.4)
-            withAnimation(.easeInOut(duration: 0.3)) { instruction = "Breathe out" }
-            withAnimation(.easeInOut(duration: 6)) { scale = 0.45 }
+            soft.impactOccurred(intensity: 0.35)
+            withAnimation(Theme.Motion.small) { instruction = "Breathe out" }
+            withAnimation(.easeInOut(duration: 6)) { expanded = false }
             try? await Task.sleep(for: .seconds(6))
         }
 
         guard !Task.isCancelled else { return }
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-        withAnimation { instruction = "☀️"; finished = true }
+        withAnimation(Theme.Motion.screen) {
+            instruction = "Good."
+            finished = true
+        }
     }
 }

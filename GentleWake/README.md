@@ -42,6 +42,8 @@ You need a **Mac with Xcode 26 or newer** and an **iPhone on iOS 26 or newer** (
 ## Good to know
 
 - **Make Claude's voice sound human:** on your iPhone go to **Settings → Accessibility → Spoken Content → Voices → English** and download **Zoe (Premium)** or **Ava (Premium)**. GentleWake picks the best female voice installed automatically; use **Test voice** in the app to check. Without a Premium/Enhanced voice it sounds more robotic.
+- Everything except tomorrow's note lives in the **settings sheet** (slider icon, top right): wake time, days, sunrise length, soundscape, Claude's voice (you can pin one so it's the same every morning), bedtime and wind-down.
+- Using **VoiceOver or Switch Control**? "I'm awake" becomes a normal button, no hold needed. **Reduce Motion** swaps movement for gentle fades.
 - Keep your **phone volume** at about half or more at night so you can hear Claude. Nightstand mode reminds you if it's too low.
 - **The sunrise and Claude's voice need Nightstand mode.** iOS doesn't let apps brighten the screen or play sound in the background unless they're already running. That's why Nightstand mode exists. The AlarmKit backup alarm doesn't need it.
 - Keep the phone **charging** overnight. The screen stays on but pure black, which uses very little power on OLED iPhones. The app warns you if it isn't plugged in.
@@ -64,7 +66,7 @@ GentleWake/
 │   │   ├── Sfx.swift             Soft UI sounds
 │   │   └── BedtimeAdvisor.swift  Sleep-cycle bedtimes and wind-down reminder
 │   ├── Intents/                "I'm awake" opens the morning ritual
-│   ├── Views/                  Home, Nightstand (sunrise), Morning, Breathing
+│   ├── Views/                  Home (evening), Settings, Nightstand (sunrise + wake), Morning, Breathing, Theme (design tokens)
 │   ├── Assets.xcassets         App icon and accent colour
 │   ├── gentle_wake.wav         Backup alarm sound
 │   └── sfx_*.wav               Soft UI sounds

@@ -1,167 +1,202 @@
 import SwiftUI
 
-/// A short, kind morning ritual: no puzzles, no shaking your phone, no
-/// guilt. Just the few things that actually clear grogginess.
+/// A gentle progression, not a to-do list: one small step at a time.
 struct MorningView: View {
     @Environment(WakeStore.self) private var store
     @Environment(AppRouter.self) private var router
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var done: Set<Int> = []
+    /// Index of the step you're on (== steps.count when all are done).
+    @State private var current = 0
     @State private var showBreathing = false
     @State private var appeared = false
 
-    private let steps: [(icon: String, title: String, detail: String)] = [
-        ("drop.fill", "Drink a glass of water", "You lose water overnight. Rehydrating wakes the brain fast."),
-        ("sun.max.fill", "Get daylight on your face", "Open the curtains or step outside for 2–10 min. It's the strongest signal to your body clock."),
-        ("wind", "One minute of breathing", "A few slow, deep breaths clear the fog."),
-        ("figure.cooldown", "Stretch for 30 seconds", "Reach up, roll your shoulders, touch your toes."),
+    private struct Step {
+        let icon: String
+        let title: String
+        let detail: String
+        let action: String
+    }
+
+    private let steps: [Step] = [
+        Step(icon: "drop", title: "Let's start with some water.", detail: "A glass by the bed is perfect. Your body's been without it all night.", action: "Done"),
+        Step(icon: "sun.max", title: "Open the curtains. Let some daylight in.", detail: "A few minutes of morning light tells your body the day has begun.", action: "Done"),
+        Step(icon: "wind", title: "Take a minute for yourself.", detail: "Four slow breaths, guided. That's all.", action: "Begin"),
+        Step(icon: "figure.cooldown", title: "Give your body a gentle stretch.", detail: "Reach up high, roll your shoulders, let your arms fall.", action: "Done"),
     ]
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 20) {
+            VStack(alignment: .leading, spacing: Theme.Space.l) {
                 greeting
                 if !store.intention.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    intentionCard
+                    note
                 }
-                stepsCard
-                finishButton
+                progression
             }
-            .padding(16)
+            .padding(.horizontal, Theme.margin)
+            .padding(.top, Theme.Space.xl)
+            .padding(.bottom, Theme.Space.l)
             .opacity(appeared ? 1 : 0)
-            .offset(y: appeared ? 0 : 20)
+            .offset(y: appeared || reduceMotion ? 0 : 16)
         }
         .background(
             ZStack {
                 Theme.night
                 RadialGradient(
-                    colors: [Theme.ember.opacity(0.45), Theme.plum.opacity(0.35), .clear],
-                    center: .top, startRadius: 0, endRadius: 520
+                    colors: [Theme.ember.opacity(0.28), Theme.plum.opacity(0.35), .clear],
+                    center: .top, startRadius: 0, endRadius: 560
                 )
             }
             .ignoresSafeArea()
         )
+        .safeAreaInset(edge: .bottom) { finish }
         .sheet(isPresented: $showBreathing) {
-            BreathingView {
-                done.insert(2)
-                Sfx.check.play()
-            }
-            .presentationDetents([.large])
+            BreathingView { complete(2) }
+                .presentationBackground(Theme.night)
         }
+        .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: current)
         .onAppear {
             // If the backup alarm brought you here, Claude can stop now.
             if ClaudeVoice.shared.isWaking { ClaudeVoice.shared.stopWaking(sayGoodMorning: store.voiceEnabled) }
             SoundEngine.shared.fadeOutAndStop()
-            withAnimation(.easeOut(duration: 1.2)) { appeared = true }
+            withAnimation(Theme.Motion.appear) { appeared = true }
         }
-        .task { await store.syncAlarm() } // bring back the normal daily alarm
+        .task { await store.syncAlarm() } // brings back the normal daily alarm
     }
 
+    // MARK: Sections
+
     private var greeting: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "sun.horizon.fill")
-                .font(.system(size: 54))
-                .foregroundStyle(Theme.amber, Theme.ember)
-                .symbolEffect(.breathe)
-            Text(greetingText)
-                .font(.system(.largeTitle, design: .rounded).weight(.bold))
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
             Text(Date.now.formatted(.dateTime.weekday(.wide).month().day()))
-                .font(.system(.headline, design: .rounded))
-                .foregroundStyle(.secondary)
-            Text("You're up. Take it slow: the next five minutes are just for you.")
-                .font(.subheadline)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
-                .padding(.top, 4)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Theme.warmGrey)
+            Text(greetingText)
+                .font(.gwHeading)
+            Text("You're up. The next few minutes are just for you.")
+                .font(.body)
+                .foregroundStyle(Theme.cream)
         }
-        .padding(.top, 30)
-        .frame(maxWidth: .infinity)
     }
 
     private var greetingText: String {
-        let hour = Calendar.current.component(.hour, from: .now)
-        switch hour {
-        case 4..<12: return "Good morning"
-        case 12..<17: return "Good afternoon"
-        default: return "Hello"
+        switch Calendar.current.component(.hour, from: .now) {
+        case 4..<12: return "Good morning."
+        case 12..<17: return "Good afternoon."
+        default: return "Hello."
         }
     }
 
-    private var intentionCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("Today you're looking forward to", systemImage: "heart.fill")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Theme.rose)
+    private var note: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            Text("Today you're looking forward to")
+                .font(.footnote)
+                .foregroundStyle(Theme.cream)
             Text(store.intention)
-                .font(.system(.title3, design: .rounded).weight(.medium))
+                .font(.gwNote)
+                .lineSpacing(4)
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .surfaceCard()
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
+                .strokeBorder(Theme.amber.opacity(0.12), lineWidth: 1)
+        )
     }
 
-    private var stepsCard: some View {
-        VStack(spacing: 0) {
-            ForEach(steps.indices, id: \.self) { i in
-                let step = steps[i]
-                Button {
-                    if i == 2 && !done.contains(2) {
-                        showBreathing = true
-                    } else {
-                        withAnimation(.spring) {
-                            if done.contains(i) { done.remove(i) } else { done.insert(i) }
-                        }
-                        if done.contains(i) { Sfx.check.play() }
-                        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
-                    }
-                } label: {
-                    HStack(alignment: .top, spacing: 14) {
-                        Image(systemName: done.contains(i) ? "checkmark.circle.fill" : step.icon)
-                            .font(.title2)
-                            .foregroundStyle(done.contains(i) ? Theme.sage : Theme.amber)
-                            .frame(width: 32)
-                            .contentTransition(.symbolEffect(.replace))
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(step.title)
-                                .font(.system(.headline, design: .rounded))
-                                .strikethrough(done.contains(i))
-                            Text(step.detail)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                    }
-                    .padding(16)
-                    .contentShape(Rectangle())
+    private var progression: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            HStack(spacing: 6) {
+                ForEach(steps.indices, id: \.self) { i in
+                    Capsule()
+                        .fill(i < current ? Theme.amber : Theme.plum)
+                        .frame(height: 4)
                 }
-                .buttonStyle(.plain)
+            }
+            .animation(Theme.Motion.small, value: current)
+            .accessibilityElement()
+            .accessibilityLabel("\(min(current, steps.count)) of \(steps.count) steps done")
 
-                if i < steps.count - 1 { Divider().overlay(Theme.cream.opacity(0.08)).padding(.leading, 62) }
+            ForEach(steps.indices, id: \.self) { i in
+                stepRow(i)
             }
         }
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
-    private var finishButton: some View {
-        VStack(spacing: 10) {
+    @ViewBuilder
+    private func stepRow(_ i: Int) -> some View {
+        let step = steps[i]
+        if i == current {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                Image(systemName: step.icon)
+                    .font(.title2)
+                    .foregroundStyle(Theme.amber)
+                Text(step.title)
+                    .font(.gwSection)
+                Text(step.detail)
+                    .font(.body)
+                    .foregroundStyle(Theme.cream)
+                    .lineSpacing(3)
+                Button {
+                    if i == 2 { showBreathing = true } else { complete(i) }
+                } label: {
+                    Text(step.action)
+                        .font(.gwButton)
+                        .foregroundStyle(Theme.amber)
+                        .frame(minWidth: 96, minHeight: 44)
+                        .background(Theme.amber.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 4)
+            }
+            .surfaceCard()
+            .transition(.opacity)
+        } else {
+            HStack(spacing: Theme.Space.s) {
+                Image(systemName: i < current ? "checkmark.circle.fill" : step.icon)
+                    .foregroundStyle(i < current ? Theme.amber : Theme.warmGrey)
+                    .frame(width: 24)
+                Text(step.title)
+                    .font(.body)
+                    .foregroundStyle(i < current ? Theme.cream : Theme.warmGrey)
+            }
+            .padding(.horizontal, Theme.Space.m)
+            .padding(.vertical, Theme.Space.xs)
+            .opacity(i < current ? 0.85 : 0.6)
+            .transition(.opacity)
+        }
+    }
+
+    private func complete(_ i: Int) {
+        guard i == current else { return }
+        Sfx.check.play()
+        withAnimation(Theme.Motion.screen) { current += 1 }
+    }
+
+    private var finish: some View {
+        VStack(spacing: Theme.Space.xs) {
             Button {
                 store.logWake()
                 Sfx.complete.play()
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
                 store.intention = ""
                 router.screen = .home
             } label: {
-                Text(done.count == steps.count ? "Start my day ✨" : "I'm ready, start my day")
-                    .font(.system(.headline, design: .rounded))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 18)
-                    .background(Theme.warmButton, in: Capsule())
-                    .foregroundStyle(Theme.ink)
+                Text(current >= steps.count ? "Start my day" : "I'm ready, start my day")
             }
-            Text(store.streak > 0 ? "Streak: \(store.streak) day\(store.streak == 1 ? "" : "s") · keep it going" : "Day one of your gentle-wake streak")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+            .buttonStyle(PrimaryButtonStyle())
+
+            if store.streak > 1 {
+                Text("\(store.streak) gentle mornings in a row")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.warmGrey)
+            }
         }
-        .padding(.top, 6)
+        .padding(.horizontal, Theme.margin)
+        .padding(.top, Theme.Space.s)
+        .padding(.bottom, Theme.Space.xs)
+        .background(
+            LinearGradient(colors: [Theme.night.opacity(0), Theme.night], startPoint: .top, endPoint: .center)
+                .ignoresSafeArea()
+        )
     }
 }

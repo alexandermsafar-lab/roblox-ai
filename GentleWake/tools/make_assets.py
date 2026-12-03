@@ -95,8 +95,9 @@ def make_icon(path: str) -> None:
 
 
 def _soft_chip(notes, note_len=0.08, overlap=0.5, tail=0.35, sr=44_100):
-    """Soft 'chiptune' notes: triangle waves (the gentlest 8-bit wave), rounded
-    attack, smooth decay and a low-pass so nothing is sharp or clicky."""
+    """Soft 'chiptune' notes: a triangle wave (the gentlest 8-bit wave) blended
+    with a warm sine chime, rounded attack, smooth decay and a low-pass so
+    nothing is sharp or clicky."""
     step = note_len * (1 - overlap) + note_len * overlap
     total = int(sr * (step * len(notes) + tail + note_len))
     out = np.zeros(total)
@@ -104,10 +105,12 @@ def _soft_chip(notes, note_len=0.08, overlap=0.5, tail=0.35, sr=44_100):
         n0 = int(i * step * sr)
         tt = np.arange(total - n0) / sr
         tri = 2 * np.abs(2 * ((tt * f) % 1) - 1) - 1
-        env = (1 - np.exp(-tt / 0.008)) * np.exp(-tt / (note_len + 0.06))
-        out[n0:] += tri * env
-    # One-pole low-pass (~2.5 kHz) to round off the 8-bit edges.
-    a = np.exp(-2 * np.pi * 2500 / sr)
+        chime = np.sin(2 * np.pi * f * tt) + 0.15 * np.sin(2 * np.pi * f * 2 * tt)
+        env = (1 - np.exp(-tt / 0.010)) * np.exp(-tt / (note_len + 0.09))
+        # Half soft 8-bit triangle, half warm sine chime.
+        out[n0:] += (0.5 * tri + 0.5 * chime) * env
+    # One-pole low-pass (~2.2 kHz) to round off the 8-bit edges.
+    a = np.exp(-2 * np.pi * 2200 / sr)
     y = np.zeros_like(out)
     for i in range(1, len(out)):
         y[i] = (1 - a) * out[i] + a * y[i - 1]

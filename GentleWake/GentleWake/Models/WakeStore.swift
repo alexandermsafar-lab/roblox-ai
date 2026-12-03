@@ -52,6 +52,8 @@ final class WakeStore {
     var maxVolume: Double { didSet { defaults.set(maxVolume, forKey: "maxVolume") } }
     var sleepSoundsEnabled: Bool { didSet { defaults.set(sleepSoundsEnabled, forKey: "sleepSounds") } }
     var voiceEnabled: Bool { didSet { defaults.set(voiceEnabled, forKey: "voiceEnabled") } }
+    /// Empty means "automatic: best natural voice available".
+    var voiceIdentifier: String { didSet { defaults.set(voiceIdentifier, forKey: ClaudeVoice.voiceIdentifierKey) } }
 
     // MARK: Evening
     var intention: String { didSet { defaults.set(intention, forKey: "intention") } }
@@ -72,6 +74,7 @@ final class WakeStore {
         maxVolume = d.object(forKey: "maxVolume") as? Double ?? 0.6
         sleepSoundsEnabled = d.object(forKey: "sleepSounds") as? Bool ?? true
         voiceEnabled = d.object(forKey: "voiceEnabled") as? Bool ?? true
+        voiceIdentifier = d.string(forKey: ClaudeVoice.voiceIdentifierKey) ?? ""
         intention = d.string(forKey: "intention") ?? ""
         sleepCycles = d.object(forKey: "sleepCycles") as? Int ?? 5
         windDownEnabled = d.object(forKey: "windDown") as? Bool ?? false
