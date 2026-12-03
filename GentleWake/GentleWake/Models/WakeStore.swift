@@ -62,6 +62,8 @@ final class WakeStore {
 
     // MARK: History
     var wakeLog: [Date] { didSet { defaults.set(wakeLog.map(\.timeIntervalSince1970), forKey: "wakeLog") } }
+    /// When you last held "I'm awake" (or stopped the alarm).
+    var lastAwake: Date? { didSet { defaults.set(lastAwake?.timeIntervalSince1970, forKey: "lastAwake") } }
 
     init() {
         let d = UserDefaults.standard
@@ -79,6 +81,7 @@ final class WakeStore {
         sleepCycles = d.object(forKey: "sleepCycles") as? Int ?? 5
         windDownEnabled = d.object(forKey: "windDown") as? Bool ?? false
         wakeLog = (d.array(forKey: "wakeLog") as? [Double] ?? []).map(Date.init(timeIntervalSince1970:))
+        lastAwake = (d.object(forKey: "lastAwake") as? Double).map(Date.init(timeIntervalSince1970:))
     }
 
     // MARK: Derived values
@@ -129,6 +132,20 @@ final class WakeStore {
         wakeLog.contains { Calendar.current.isDateInToday($0) }
     }
 
+    func markAwake() {
+        lastAwake = .now
+    }
+
+    /// If you're already up today and today's alarm is still ahead, the wake-up after today.
+    private func nextAlarmSkippingToday() -> Date? {
+        let cal = Calendar.current
+        let awakeToday = wokeUpToday || (lastAwake.map { cal.isDateInToday($0) } ?? false)
+        guard awakeToday, let next = nextAlarm(), cal.isDateInToday(next),
+              let tomorrow = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: next))
+        else { return nil }
+        return nextAlarm(after: tomorrow)
+    }
+
     func logWake() {
         guard !wokeUpToday else { return }
         wakeLog.append(.now)
@@ -145,12 +162,19 @@ final class WakeStore {
             return
         }
         do {
-            alarmID = try await AlarmScheduler.schedule(
-                hour: wakeHour,
-                minute: wakeMinute,
-                weekdays: weekdays,
-                replacing: alarmID
-            )
+            if let skipTo = nextAlarmSkippingToday() {
+                // Already up today (e.g. woke during the sunrise): don't ring at 7:00
+                // anyway. One alarm for the next wake-up; the daily one comes back
+                // the next time the app syncs after that.
+                alarmID = try await AlarmScheduler.scheduleOnce(at: skipTo, replacing: alarmID)
+            } else {
+                alarmID = try await AlarmScheduler.schedule(
+                    hour: wakeHour,
+                    minute: wakeMinute,
+                    weekdays: weekdays,
+                    replacing: alarmID
+                )
+            }
             alarmStatus = .scheduled
         } catch {
             alarmStatus = .failed(error.localizedDescription)

@@ -57,6 +57,7 @@ struct MorningView: View {
         }
         .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: current)
         .onAppear {
+            store.markAwake()
             // If the backup alarm brought you here, Claude can stop now.
             if ClaudeVoice.shared.isWaking { ClaudeVoice.shared.stopWaking(sayGoodMorning: store.voiceEnabled) }
             SoundEngine.shared.fadeOutAndStop()

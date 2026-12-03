@@ -306,6 +306,7 @@ struct NightstandView: View {
     }
 
     private func wakeUp() {
+        store.markAwake()
         ClaudeVoice.shared.stopWaking(sayGoodMorning: store.voiceEnabled)
         SoundEngine.shared.fadeOutAndStop()
         router.screen = .morning
