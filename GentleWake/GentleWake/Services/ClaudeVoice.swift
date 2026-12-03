@@ -147,7 +147,10 @@ final class ClaudeVoice {
 
     static func line(_ n: Int, intention: String, now: Date = .now) -> String {
         let time = now.formatted(date: .omitted, time: .shortened)
-        let note = intention.trimmingCharacters(in: .whitespacesAndNewlines)
+        // "Coffee with Sam." → "Coffee with Sam", so it reads naturally mid-sentence.
+        let note = intention
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: ".!?,;: "))
 
         if n == 0 {
             if note.isEmpty {

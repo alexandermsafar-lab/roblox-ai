@@ -2,6 +2,12 @@
 
 An iPhone alarm built to wake you at 7:00 **gradually and calmly, so you get up because you want to**, not jolted awake and grumpy.
 
+| Evening | Night | Sunrise | Wake-up | Morning |
+|---|---|---|---|---|
+| ![Evening](screenshots/home.png) | ![Night](screenshots/night.png) | ![Sunrise](screenshots/sunrise.png) | ![Wake-up](screenshots/live.png) | ![Morning](screenshots/morning.png) |
+
+*Real iOS Simulator screenshots, captured automatically by the build (see "Automatic build check" below).*
+
 ## How it wakes you up
 
 | Technique | What GentleWake does | Why it helps |
@@ -49,6 +55,16 @@ You need a **Mac with Xcode 26 or newer** and an **iPhone on iOS 26 or newer** (
 - Keep the phone **charging** overnight. The screen stays on but pure black, which uses very little power on OLED iPhones. The app warns you if it isn't plugged in.
 - Set **peak volume** lower than you'd think. The slow rise does the work.
 - To change the alarm sound, edit `tools/make_assets.py` and run `python3 tools/make_assets.py` (needs `numpy` and `Pillow`). It regenerates `gentle_wake.wav`, the UI sounds and the app icon.
+
+## Automatic build check
+
+Every push that changes the app runs `.github/workflows/gentlewake-ios.yml` on a GitHub macOS machine (free for public repos):
+
+1. Compiles the app with the newest Xcode (currently Xcode 26.6) for the iOS Simulator.
+2. Opens each screen in a simulated iPhone and saves screenshots to `screenshots/`.
+3. Runs a live test: real sound engine and Claude's real voice for 50 seconds, failing if the app crashes.
+
+Compiler errors show up as annotations on the commit. The screenshot mode (`-GWDemo <screen>`) only exists in Debug builds.
 
 ## Project layout
 
