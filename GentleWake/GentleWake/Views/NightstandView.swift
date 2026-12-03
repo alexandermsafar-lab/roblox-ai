@@ -1,12 +1,14 @@
+import AVFoundation
 import SwiftUI
 
 /// Leave this open on your nightstand (phone on the charger, face up).
 ///
 /// Night:   pure black screen, dim red clock (red light disturbs sleep least),
 ///          optional rain that fades out as you drift off.
-/// Sunrise: over 10–45 min the screen glows from deep red → orange → warm
-///          daylight and your soundscape rises from total silence.
-/// Wake:    at your alarm time the AlarmKit alarm rings as a gentle backup.
+/// Sunrise: over 10–45 min the screen glows from deep red to warm amber
+///          and your soundscape rises from total silence.
+/// Wake:    Claude starts talking to you, calmly, until you hold "I'm awake".
+///          An AlarmKit chime 10 minutes later is the safety net.
 struct NightstandView: View {
     @Environment(WakeStore.self) private var store
     @Environment(AppRouter.self) private var router
@@ -19,6 +21,8 @@ struct NightstandView: View {
     @State private var originalBrightness: CGFloat?
     @State private var lastBrightness: CGFloat = -1
     @State private var isCharging = true
+    @State private var volumeTooLow = false
+    @State private var voiceStarted = false
 
     private var sunriseStart: Date? {
         alarm?.addingTimeInterval(-Double(store.sunriseMinutes) * 60)
@@ -54,7 +58,7 @@ struct NightstandView: View {
 
     private var background: some View {
         LinearGradient(
-            colors: [Theme.sunriseColor(progress * 0.7), Theme.sunriseColor(min(1, progress * 1.25))],
+            colors: [Theme.sunriseColor(progress * 0.7), Theme.sunriseColor(min(1, progress * 1.2))],
             startPoint: .top,
             endPoint: .bottom
         )
@@ -65,13 +69,13 @@ struct NightstandView: View {
         GeometryReader { geo in
             Circle()
                 .fill(RadialGradient(
-                    colors: [Color(red: 1, green: 0.95, blue: 0.8), Color(red: 1, green: 0.7, blue: 0.35).opacity(0.6), .clear],
+                    colors: [Color(red: 1, green: 0.80, blue: 0.55), Theme.amber.opacity(0.55), .clear],
                     center: .center, startRadius: 0, endRadius: geo.size.width * 0.6
                 ))
                 .frame(width: geo.size.width * 1.2, height: geo.size.width * 1.2)
                 .position(x: geo.size.width / 2, y: geo.size.height * (1.25 - 0.55 * progress))
-                .opacity(progress)
-                .blur(radius: 20)
+                .opacity(progress * 0.9)
+                .blur(radius: 24)
                 .animation(.linear(duration: 1), value: progress)
         }
     }
@@ -79,8 +83,8 @@ struct NightstandView: View {
     private var textColor: Color {
         switch phase {
         case .night: Color(red: 0.55, green: 0.08, blue: 0.06)
-        case .sunrise: progress < 0.55 ? Color(red: 1, green: 0.85, blue: 0.7) : Color(red: 0.3, green: 0.12, blue: 0.05)
-        case .awake: Color(red: 0.3, green: 0.12, blue: 0.05)
+        case .sunrise: progress < 0.6 ? Theme.cream : Theme.ink
+        case .awake: Theme.ink
         }
     }
 
@@ -98,7 +102,7 @@ struct NightstandView: View {
                 switch phase {
                 case .night:
                     if let alarm, let sunriseStart, showControls {
-                        Text("Sunrise from \(sunriseStart.formatted(date: .omitted, time: .shortened)) · alarm \(alarm.formatted(date: .omitted, time: .shortened))")
+                        Text("Sunrise from \(sunriseStart.formatted(date: .omitted, time: .shortened)) · Claude wakes you at \(alarm.formatted(date: .omitted, time: .shortened))")
                     } else if alarm == nil {
                         Text("No alarm days selected")
                     }
@@ -108,35 +112,35 @@ struct NightstandView: View {
                     Text("Good morning ☀️")
                 }
             }
-            .font(.callout)
+            .font(.system(.callout, design: .rounded))
             .multilineTextAlignment(.center)
             .foregroundStyle(textColor.opacity(0.85))
 
-            if phase == .night && showControls && !isCharging {
-                Label("Plug in your phone so it lasts the night", systemImage: "powerplug.fill")
-                    .font(.footnote)
-                    .foregroundStyle(textColor)
+            if phase == .night && showControls {
+                VStack(spacing: 6) {
+                    if !isCharging {
+                        Label("Plug in your phone so it lasts the night", systemImage: "powerplug.fill")
+                    }
+                    if volumeTooLow && store.voiceEnabled {
+                        Label("Turn your volume up a little so you can hear Claude", systemImage: "speaker.wave.2.fill")
+                    }
+                }
+                .font(.footnote)
+                .foregroundStyle(textColor)
             }
 
             Spacer()
 
             if phase != .night {
-                Button(action: wakeUp) {
-                    Label("I'm awake", systemImage: "sun.max.fill")
-                        .font(.title3.weight(.semibold))
-                        .padding(.horizontal, 36)
-                        .padding(.vertical, 18)
-                        .background(.ultraThinMaterial, in: Capsule())
-                }
-                .foregroundStyle(textColor)
-                .transition(.opacity)
+                HoldToConfirmButton(title: "I'm awake", icon: "sun.max.fill", tint: textColor, action: wakeUp)
+                    .transition(.opacity)
             }
 
             if showControls {
                 Button("Exit Nightstand mode", action: exitToHome)
                     .font(.footnote)
                     .foregroundStyle(textColor.opacity(0.7))
-                    .padding(.bottom, 10)
+                    .padding(.vertical, 10)
                     .transition(.opacity)
             }
         }
@@ -154,9 +158,19 @@ struct NightstandView: View {
         originalBrightness = screen?.brightness
         SoundEngine.shared.start()
 
+        if let alarm {
+            await store.armNightstandBackup(for: alarm)
+            if store.voiceEnabled {
+                ClaudeVoice.shared.say(
+                    "Goodnight. Sleep well. I'll wake you gently at \(alarm.formatted(date: .omitted, time: .shortened)).",
+                    volume: 0.5
+                )
+            }
+        }
+
         // Hide the hints after a few seconds so the room stays dark.
         Task {
-            try? await Task.sleep(for: .seconds(10))
+            try? await Task.sleep(for: .seconds(12))
             withAnimation(.easeInOut(duration: 2)) { showControls = false }
         }
 
@@ -169,11 +183,7 @@ struct NightstandView: View {
     private func tick() {
         now = .now
         isCharging = UIDevice.current.batteryState != .unplugged
-
-        // If you started Nightstand mode right after an alarm (e.g. a nap), roll to the next one.
-        if let alarm, now.timeIntervalSince(alarm) > 2 * 3600 {
-            self.alarm = store.nextAlarm()
-        }
+        volumeTooLow = AVAudioSession.sharedInstance().outputVolume < 0.3
 
         let maxVolume = store.maxVolume
 
@@ -201,12 +211,13 @@ struct NightstandView: View {
 
         case .awake:
             progress = 1
-            guard let alarm else { return }
-            let since = now.timeIntervalSince(alarm)
-            // Keep playing for a while, then fade out if nobody's there.
-            let level = since < 20 * 60 ? 1 : max(0, 1 - (since - 20 * 60) / 300)
-            SoundEngine.shared.set(soundscape: store.soundscape, volume: maxVolume * level)
+            // Soundscape settles a little lower so Claude's voice is clear.
+            SoundEngine.shared.set(soundscape: store.soundscape, volume: maxVolume * (store.voiceEnabled ? 0.6 : 1))
             setBrightness(1)
+            if store.voiceEnabled && !voiceStarted {
+                voiceStarted = true
+                ClaudeVoice.shared.startWaking(intention: store.intention)
+            }
         }
     }
 
@@ -224,11 +235,14 @@ struct NightstandView: View {
     }
 
     private func wakeUp() {
+        Sfx.complete.play()
+        ClaudeVoice.shared.stopWaking(sayGoodMorning: store.voiceEnabled)
         SoundEngine.shared.fadeOutAndStop()
         router.screen = .morning
     }
 
     private func exitToHome() {
+        ClaudeVoice.shared.stopAll()
         SoundEngine.shared.fadeOutAndStop()
         router.screen = .home
     }

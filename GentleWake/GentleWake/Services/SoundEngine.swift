@@ -78,7 +78,12 @@ final class SoundEngine: @unchecked Sendable {
     func stop() {
         synth.targetGain = 0
         engine.stop()
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        // The session stays active so Claude can finish a sentence after the music stops.
+    }
+
+    /// Lowers the soundscape while Claude is speaking.
+    func setDucked(_ ducked: Bool) {
+        synth.duck = ducked ? 0.3 : 1
     }
 
     /// Smoothly glides to `volume` (0…1). Changes are de-zippered inside the synth.
@@ -105,6 +110,7 @@ private final class Synth: @unchecked Sendable {
     var sampleRate: Float = 44_100
     var mode: Soundscape = .dawnBirds
     var targetGain: Float = 0
+    var duck: Float = 1
 
     private var gain: Float = 0
     private var time: Double = 0
@@ -148,7 +154,7 @@ private final class Synth: @unchecked Sendable {
 
     func nextSample() -> Float {
         // De-zipper the volume (~1 s time constant) so changes are never abrupt.
-        gain += (targetGain - gain) * (1 / sampleRate)
+        gain += (targetGain * duck - gain) * (1 / sampleRate)
         time += 1 / Double(sampleRate)
         guard gain > 0.000_01 else { return 0 }
 
@@ -160,7 +166,7 @@ private final class Synth: @unchecked Sendable {
         let value: Float
         switch mode {
         case .dawnBirds:
-            value = pad(level: 0.10) + lowpass2 * 0.10 + bird() * 0.18
+            value = pad(level: 0.10) + lowpass2 * 0.10 + bird() * 0.12
         case .warmChimes:
             value = pad(level: 0.09) + bell() * 0.22 + lowpass2 * 0.05
         case .ocean:
@@ -168,8 +174,7 @@ private final class Synth: @unchecked Sendable {
             let swell = 0.35 + 0.65 * (0.5 + 0.5 * sin(Self.twoPi * t / 9.0)) * (0.7 + 0.3 * sin(Self.twoPi * t / 23.0))
             value = brown * 3.2 * swell + lowpass2 * 0.25 * swell
         case .rain:
-            let drop: Float = random() < 0.0009 ? (random() * 2 - 1) * 0.5 : 0
-            value = lowpass1 * 0.55 + brown * 0.8 + drop
+            value = lowpass2 * 0.9 + brown * 0.9
         }
         return tanh(value * gain * 1.6)
     }
@@ -211,8 +216,8 @@ private final class Synth: @unchecked Sendable {
     private func startChirp() {
         chirpLength = Int(sampleRate * (0.05 + random() * 0.12))
         chirpLeft = chirpLength
-        chirpStartFreq = 2400 + random() * 1800
-        chirpEndFreq = chirpStartFreq + (random() - 0.4) * 1600
+        chirpStartFreq = 1900 + random() * 1200
+        chirpEndFreq = chirpStartFreq + (random() - 0.4) * 900
     }
 
     private func bell() -> Float {

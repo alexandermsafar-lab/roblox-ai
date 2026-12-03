@@ -22,12 +22,12 @@ struct BreathingView: View {
 
             ZStack {
                 Circle()
-                    .fill(RadialGradient(colors: [.orange.opacity(0.9), .pink.opacity(0.5), .clear], center: .center, startRadius: 10, endRadius: 170))
+                    .fill(RadialGradient(colors: [Theme.amber.opacity(0.85), Theme.rose.opacity(0.45), .clear], center: .center, startRadius: 10, endRadius: 170))
                     .frame(width: 320, height: 320)
                     .scaleEffect(scale)
                 Text(instruction)
                     .font(.system(.title, design: .rounded).weight(.medium))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.cream)
                     .contentTransition(.opacity)
             }
             .frame(height: 340)
@@ -40,8 +40,7 @@ struct BreathingView: View {
         }
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(red: 0.12, green: 0.08, blue: 0.2).ignoresSafeArea())
-        .environment(\.colorScheme, .dark)
+        .background(ZStack { Theme.night; Theme.plum.opacity(0.4) }.ignoresSafeArea())
         .task { await breathe() }
     }
 

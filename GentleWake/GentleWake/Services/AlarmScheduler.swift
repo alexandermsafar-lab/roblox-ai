@@ -22,15 +22,24 @@ enum AlarmScheduler {
 
     /// Schedules a repeating alarm and returns its id. Any previous alarm is cancelled first.
     static func schedule(hour: Int, minute: Int, weekdays: Set<Int>, replacing oldID: UUID?) async throws -> UUID {
-        if let oldID {
-            try? AlarmManager.shared.cancel(id: oldID)
-        }
-
         let days = weekdays.sorted().compactMap(localeWeekday(from:))
         let schedule = Alarm.Schedule.relative(.init(
             time: .init(hour: hour, minute: minute),
             repeats: days.isEmpty ? .never : .weekly(days)
         ))
+        return try await install(schedule, replacing: oldID)
+    }
+
+    /// A single alarm at an exact moment. Used as the safety net while Nightstand
+    /// mode (and Claude's voice) handles the real wake-up.
+    static func scheduleOnce(at date: Date, replacing oldID: UUID?) async throws -> UUID {
+        try await install(.fixed(date), replacing: oldID)
+    }
+
+    private static func install(_ schedule: Alarm.Schedule, replacing oldID: UUID?) async throws -> UUID {
+        if let oldID {
+            try? AlarmManager.shared.cancel(id: oldID)
+        }
 
         let alert = AlarmPresentation.Alert(
             title: "Good morning ☀️ Take your time.",
@@ -39,7 +48,7 @@ enum AlarmScheduler {
 
         let attributes = AlarmAttributes<WakeMetadata>(
             presentation: AlarmPresentation(alert: alert),
-            tintColor: .orange
+            tintColor: Theme.amber
         )
 
         let configuration = AlarmManager.AlarmConfiguration<WakeMetadata>.alarm(

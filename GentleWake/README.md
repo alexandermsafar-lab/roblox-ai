@@ -6,14 +6,16 @@ An iPhone alarm built to wake you at 7:00 **gradually and calmly, so you get up 
 
 | Technique | What GentleWake does | Why it helps |
 |---|---|---|
-| **Sunrise light** | In Nightstand mode the screen sits pure black with a dim red clock. Over the 10–45 min before your alarm it glows deep red → orange → warm daylight. | Light before sound lowers melatonin, so you're mostly awake before the alarm. |
+| **Claude talks you awake** | At wake-up time Claude speaks to you in a calm female voice: the time, your reason to get up, a nudge to sit up. It repeats every 30–50 s, softly, until you **press and hold** "I'm awake" for 2 seconds (so a sleepy tap can't switch it off). |  Being spoken to kindly wakes you without the stress jolt of a siren. |
+| **Sunrise light** | In Nightstand mode the screen sits pure black with a dim red clock. Over the 10–45 min before your alarm it glows deep red → orange → warm amber. | Light before sound lowers melatonin, so you're mostly awake before the alarm. |
 | **Sound that rises from silence** | A live-generated soundscape (dawn birds, warm chimes, ocean, rain) fades in from zero on a curve that matches how ears hear loudness. | A sudden loud alarm sets off a stress response. A slow rise brings you up through light sleep. |
 | **Sleep-cycle bedtimes** | Suggests bedtimes that line up with whole 90-min sleep cycles before 7:00 (e.g. 21:45 / 23:15), plus an optional wind-down reminder. | Waking at the end of a cycle avoids the groggy, hit-by-a-truck feeling. |
 | **A reason to get up** | Each evening you write one thing you're looking forward to. It's the first thing you see in the morning. | Having something to look forward to makes getting up feel like your choice. |
 | **Kind morning ritual** | Water, daylight, a 1-minute guided breathing exercise with soft haptics, a stretch. No math puzzles, no shaking, no guilt. | These are the fastest ways to clear grogginess without coffee. |
 | **Consistency & streak** | Same time every day (weekends too, by default) with a gentle streak counter. | A steady wake time trains your body clock, so 7:00 starts to feel natural. |
 | **Fall-asleep sounds** | Optional soft rain that fades out over 30 minutes. | Helps you fall asleep sooner, so you get more of those cycles. |
-| **Backup alarm** | Uses Apple's **AlarmKit**, so a soft chime alarm rings at 7:00 even if the app is closed, the phone is on Silent, or Focus is on. Tapping **I'm awake** opens the morning ritual. | You're never late, even if you forget Nightstand mode. |
+| **Backup alarm** | Uses Apple's **AlarmKit**, so a soft chime alarm rings even if the app is closed, the phone is on Silent, or Focus is on. Normally at 7:00; while Nightstand mode is on it moves to 7:10 so it doesn't talk over Claude. Tapping **I'm awake** opens the morning ritual. | You're never late, even if you forget Nightstand mode. |
+| **Peaceful only** | Dark mode always, warm amber/ember/rose colours, and three quiet, soft 8-bit style UI sounds. Nothing loud, harsh or clanky. | Calm in, calm out. |
 
 ## Nightly routine (about 30 seconds)
 
@@ -39,10 +41,12 @@ You need a **Mac with Xcode 26 or newer** and an **iPhone on iOS 26 or newer** (
 
 ## Good to know
 
-- **The sunrise needs Nightstand mode.** iOS doesn't let apps brighten the screen or play sound in the background unless they're already running. That's why Nightstand mode exists. The AlarmKit backup alarm doesn't need it.
+- **Make Claude's voice sound human:** on your iPhone go to **Settings → Accessibility → Spoken Content → Voices → English** and download **Zoe (Premium)** or **Ava (Premium)**. GentleWake picks the best female voice installed automatically; use **Test voice** in the app to check. Without a Premium/Enhanced voice it sounds more robotic.
+- Keep your **phone volume** at about half or more at night so you can hear Claude. Nightstand mode reminds you if it's too low.
+- **The sunrise and Claude's voice need Nightstand mode.** iOS doesn't let apps brighten the screen or play sound in the background unless they're already running. That's why Nightstand mode exists. The AlarmKit backup alarm doesn't need it.
 - Keep the phone **charging** overnight. The screen stays on but pure black, which uses very little power on OLED iPhones. The app warns you if it isn't plugged in.
 - Set **peak volume** lower than you'd think. The slow rise does the work.
-- To change the alarm sound, edit `tools/make_assets.py` and run `python3 tools/make_assets.py` (needs `numpy` and `Pillow`). It regenerates `gentle_wake.wav` and the app icon.
+- To change the alarm sound, edit `tools/make_assets.py` and run `python3 tools/make_assets.py` (needs `numpy` and `Pillow`). It regenerates `gentle_wake.wav`, the UI sounds and the app icon.
 
 ## Project layout
 
@@ -56,10 +60,13 @@ GentleWake/
 │   ├── Services/
 │   │   ├── AlarmScheduler.swift  AlarmKit backup alarm
 │   │   ├── SoundEngine.swift     Real-time soundscape synthesizer
+│   │   ├── ClaudeVoice.swift     Claude's calm wake-up voice
+│   │   ├── Sfx.swift             Soft UI sounds
 │   │   └── BedtimeAdvisor.swift  Sleep-cycle bedtimes and wind-down reminder
 │   ├── Intents/                "I'm awake" opens the morning ritual
 │   ├── Views/                  Home, Nightstand (sunrise), Morning, Breathing
 │   ├── Assets.xcassets         App icon and accent colour
-│   └── gentle_wake.wav         Backup alarm sound
+│   ├── gentle_wake.wav         Backup alarm sound
+│   └── sfx_*.wav               Soft UI sounds
 └── tools/make_assets.py        Regenerates the sound and icon
 ```

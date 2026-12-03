@@ -51,6 +51,7 @@ final class WakeStore {
     var soundscape: Soundscape { didSet { defaults.set(soundscape.rawValue, forKey: "soundscape") } }
     var maxVolume: Double { didSet { defaults.set(maxVolume, forKey: "maxVolume") } }
     var sleepSoundsEnabled: Bool { didSet { defaults.set(sleepSoundsEnabled, forKey: "sleepSounds") } }
+    var voiceEnabled: Bool { didSet { defaults.set(voiceEnabled, forKey: "voiceEnabled") } }
 
     // MARK: Evening
     var intention: String { didSet { defaults.set(intention, forKey: "intention") } }
@@ -70,6 +71,7 @@ final class WakeStore {
         soundscape = Soundscape(rawValue: d.string(forKey: "soundscape") ?? "") ?? .dawnBirds
         maxVolume = d.object(forKey: "maxVolume") as? Double ?? 0.6
         sleepSoundsEnabled = d.object(forKey: "sleepSounds") as? Bool ?? true
+        voiceEnabled = d.object(forKey: "voiceEnabled") as? Bool ?? true
         intention = d.string(forKey: "intention") ?? ""
         sleepCycles = d.object(forKey: "sleepCycles") as? Int ?? 5
         windDownEnabled = d.object(forKey: "windDown") as? Bool ?? false
@@ -148,6 +150,16 @@ final class WakeStore {
             alarmStatus = .scheduled
         } catch {
             alarmStatus = .failed(error.localizedDescription)
+        }
+    }
+
+    /// While Nightstand mode runs, Claude does the waking, so the AlarmKit alarm
+    /// moves to 10 minutes later as a safety net (it won't talk over Claude).
+    /// The normal repeating alarm comes back when you leave Nightstand mode.
+    func armNightstandBackup(for alarm: Date) async {
+        guard voiceEnabled, await AlarmScheduler.requestAuthorization() else { return }
+        if let id = try? await AlarmScheduler.scheduleOnce(at: alarm.addingTimeInterval(10 * 60), replacing: alarmID) {
+            alarmID = id
         }
     }
 

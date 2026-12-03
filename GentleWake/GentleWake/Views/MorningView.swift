@@ -32,33 +32,41 @@ struct MorningView: View {
             .offset(y: appeared ? 0 : 20)
         }
         .background(
-            LinearGradient(
-                colors: [Color(red: 1, green: 0.78, blue: 0.5), Color(red: 0.98, green: 0.55, blue: 0.4), Color(red: 0.35, green: 0.2, blue: 0.45)],
-                startPoint: .top, endPoint: .bottom
-            )
+            ZStack {
+                Theme.night
+                RadialGradient(
+                    colors: [Theme.ember.opacity(0.45), Theme.plum.opacity(0.35), .clear],
+                    center: .top, startRadius: 0, endRadius: 520
+                )
+            }
             .ignoresSafeArea()
         )
-        .environment(\.colorScheme, .light)
         .sheet(isPresented: $showBreathing) {
-            BreathingView { done.insert(2) }
-                .presentationDetents([.large])
+            BreathingView {
+                done.insert(2)
+                Sfx.check.play()
+            }
+            .presentationDetents([.large])
         }
         .onAppear {
+            // If the backup alarm brought you here, Claude can stop now.
+            if ClaudeVoice.shared.isWaking { ClaudeVoice.shared.stopWaking(sayGoodMorning: store.voiceEnabled) }
             SoundEngine.shared.fadeOutAndStop()
             withAnimation(.easeOut(duration: 1.2)) { appeared = true }
         }
+        .task { await store.syncAlarm() } // bring back the normal daily alarm
     }
 
     private var greeting: some View {
         VStack(spacing: 8) {
             Image(systemName: "sun.horizon.fill")
                 .font(.system(size: 54))
-                .symbolRenderingMode(.multicolor)
+                .foregroundStyle(Theme.amber, Theme.ember)
                 .symbolEffect(.breathe)
             Text(greetingText)
                 .font(.system(.largeTitle, design: .rounded).weight(.bold))
             Text(Date.now.formatted(.dateTime.weekday(.wide).month().day()))
-                .font(.headline)
+                .font(.system(.headline, design: .rounded))
                 .foregroundStyle(.secondary)
             Text("You're up. Take it slow: the next five minutes are just for you.")
                 .font(.subheadline)
@@ -83,13 +91,13 @@ struct MorningView: View {
         VStack(alignment: .leading, spacing: 8) {
             Label("Today you're looking forward to", systemImage: "heart.fill")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.pink)
+                .foregroundStyle(Theme.rose)
             Text(store.intention)
-                .font(.title3.weight(.medium))
+                .font(.system(.title3, design: .rounded).weight(.medium))
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.55), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
     private var stepsCard: some View {
@@ -103,18 +111,19 @@ struct MorningView: View {
                         withAnimation(.spring) {
                             if done.contains(i) { done.remove(i) } else { done.insert(i) }
                         }
+                        if done.contains(i) { Sfx.check.play() }
                         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                     }
                 } label: {
                     HStack(alignment: .top, spacing: 14) {
                         Image(systemName: done.contains(i) ? "checkmark.circle.fill" : step.icon)
                             .font(.title2)
-                            .foregroundStyle(done.contains(i) ? Color.green : Color.orange)
+                            .foregroundStyle(done.contains(i) ? Theme.sage : Theme.amber)
                             .frame(width: 32)
                             .contentTransition(.symbolEffect(.replace))
                         VStack(alignment: .leading, spacing: 3) {
                             Text(step.title)
-                                .font(.headline)
+                                .font(.system(.headline, design: .rounded))
                                 .strikethrough(done.contains(i))
                             Text(step.detail)
                                 .font(.caption)
@@ -127,26 +136,27 @@ struct MorningView: View {
                 }
                 .buttonStyle(.plain)
 
-                if i < steps.count - 1 { Divider().padding(.leading, 62) }
+                if i < steps.count - 1 { Divider().overlay(Theme.cream.opacity(0.08)).padding(.leading, 62) }
             }
         }
-        .background(Color.white.opacity(0.55), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
     private var finishButton: some View {
         VStack(spacing: 10) {
             Button {
                 store.logWake()
+                Sfx.complete.play()
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 store.intention = ""
                 router.screen = .home
             } label: {
                 Text(done.count == steps.count ? "Start my day ✨" : "I'm ready, start my day")
-                    .font(.headline)
+                    .font(.system(.headline, design: .rounded))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 18)
-                    .background(Color(red: 0.3, green: 0.15, blue: 0.4), in: Capsule())
-                    .foregroundStyle(.white)
+                    .background(Theme.warmButton, in: Capsule())
+                    .foregroundStyle(Theme.ink)
             }
             Text(store.streak > 0 ? "Streak: \(store.streak) day\(store.streak == 1 ? "" : "s") · keep it going" : "Day one of your gentle-wake streak")
                 .font(.footnote)

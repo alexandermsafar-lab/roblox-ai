@@ -12,6 +12,7 @@ struct HomeView: View {
                 header
                 alarmCard
                 sunriseCard
+                voiceCard
                 eveningCard
                 sleepCard
                 whyCard
@@ -45,7 +46,7 @@ struct HomeView: View {
             if store.streak > 0 {
                 Label("\(store.streak)-day gentle-wake streak", systemImage: "flame.fill")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.amber)
                     .padding(.top, 4)
             }
         }
@@ -78,7 +79,7 @@ struct HomeView: View {
         switch store.alarmStatus {
         case .scheduled:
             Label("Backup alarm set. It rings softly even if the app is closed or your phone is on silent.", systemImage: "checkmark.seal.fill")
-                .font(.footnote).foregroundStyle(.green)
+                .font(.footnote).foregroundStyle(Theme.sage)
         case .scheduling, .unknown:
             Label("Setting alarm…", systemImage: "hourglass").font(.footnote).foregroundStyle(.secondary)
         case .denied:
@@ -124,13 +125,14 @@ struct HomeView: View {
                     HStack {
                         Button {
                             store.soundscape = scape
+                            Sfx.tap.play()
                         } label: {
                             HStack {
                                 Image(systemName: scape.icon).frame(width: 26)
                                 Text(scape.title)
                                 Spacer()
                                 if store.soundscape == scape {
-                                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.orange)
+                                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.amber)
                                 }
                             }
                             .contentShape(Rectangle())
@@ -144,7 +146,7 @@ struct HomeView: View {
                                 .font(.title2)
                         }
                         .buttonStyle(.plain)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Theme.amber)
                     }
                     .padding(.vertical, 6)
                 }
@@ -182,6 +184,37 @@ struct HomeView: View {
         SoundEngine.shared.fadeOutAndStop()
     }
 
+    // MARK: Claude's voice
+
+    private var voiceCard: some View {
+        @Bindable var store = store
+        return Card(title: "Claude wakes you up", icon: "waveform") {
+            Text("At wake-up time Claude talks to you in a calm voice: the time, your reason to get up, a nudge to sit up. It keeps going, softly, until you hold \"I'm awake\".")
+                .font(.subheadline).foregroundStyle(.secondary)
+
+            Toggle("Claude's wake-up voice", isOn: $store.voiceEnabled)
+                .font(.subheadline)
+
+            HStack {
+                Label(ClaudeVoice.voiceDescription, systemImage: "person.wave.2.fill")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Test voice") {
+                    Sfx.tap.play()
+                    ClaudeVoice.shared.say(ClaudeVoice.line(0, intention: store.intention))
+                }
+                .font(.footnote.weight(.semibold))
+            }
+
+            if !ClaudeVoice.hasNaturalVoice {
+                Text("For a natural, human-sounding voice, download a Premium voice: Settings → Accessibility → Spoken Content → Voices → English → \"Zoe (Premium)\" or \"Ava (Premium)\". Then reopen GentleWake.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.rose)
+            }
+        }
+    }
+
     // MARK: Evening intention
 
     private var eveningCard: some View {
@@ -211,21 +244,22 @@ struct HomeView: View {
                     let bed = BedtimeAdvisor.bedtimeMinutes(wakeHour: store.wakeHour, wakeMinute: store.wakeMinute, cycles: cycles)
                     Button {
                         store.sleepCycles = cycles
+                        Sfx.tap.play()
                     } label: {
                         VStack(spacing: 4) {
                             Text(BedtimeAdvisor.text(forMinutes: bed)).font(.headline).monospacedDigit()
                             Text(BedtimeAdvisor.sleepText(cycles: cycles)).font(.caption2)
-                            if cycles >= 5 { Text("best").font(.caption2.weight(.bold)).foregroundStyle(.green) }
+                            if cycles >= 5 { Text("best").font(.caption2.weight(.bold)).foregroundStyle(Theme.sage) }
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                         .background(
                             RoundedRectangle(cornerRadius: 14)
-                                .fill(store.sleepCycles == cycles ? Color.orange.opacity(0.25) : Color.white.opacity(0.05))
+                                .fill(store.sleepCycles == cycles ? Theme.amber.opacity(0.25) : Color.white.opacity(0.05))
                         )
                         .overlay(
                             RoundedRectangle(cornerRadius: 14)
-                                .stroke(store.sleepCycles == cycles ? Color.orange : .clear, lineWidth: 1.5)
+                                .stroke(store.sleepCycles == cycles ? Theme.amber : .clear, lineWidth: 1.5)
                         )
                     }
                     .buttonStyle(.plain)
@@ -245,6 +279,7 @@ struct HomeView: View {
         Card(title: "Why this wakes you up happy", icon: "sparkles") {
             VStack(alignment: .leading, spacing: 10) {
                 tip("sunrise.fill", "Light before sound", "Gradually brightening light tells your brain it's morning and lowers melatonin before the alarm.")
+                tip("waveform", "A kind voice, not a siren", "Being spoken to calmly by name and reminded of something you're looking forward to wakes you without the stress jolt.")
                 tip("waveform.path", "Sound rises from silence", "A sudden loud alarm triggers a stress response. A 20–30 min fade brings you up through light sleep instead.")
                 tip("moon.zzz.fill", "Full sleep cycles", "Going to bed on a 90-minute boundary means you're far less likely to be in deep sleep at 7:00.")
                 tip("calendar", "Same time every day", "A consistent wake time, weekends included, sets your body clock so 7:00 starts to feel natural.")
@@ -256,7 +291,7 @@ struct HomeView: View {
 
     private func tip(_ icon: String, _ title: String, _ text: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: icon).foregroundStyle(.orange).frame(width: 22)
+            Image(systemName: icon).foregroundStyle(Theme.amber).frame(width: 22)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline.weight(.semibold))
                 Text(text).font(.caption).foregroundStyle(.secondary)
@@ -269,18 +304,16 @@ struct HomeView: View {
     private var nightstandButton: some View {
         Button {
             stopPreview()
+            Sfx.tap.play()
             intentionFocused = false
             router.screen = .nightstand
         } label: {
             Label("Start Nightstand mode", systemImage: "moon.stars.fill")
-                .font(.headline)
+                .font(.system(.headline, design: .rounded))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 18)
-                .background(
-                    LinearGradient(colors: [.indigo, .purple], startPoint: .leading, endPoint: .trailing),
-                    in: Capsule()
-                )
-                .foregroundStyle(.white)
+                .background(Theme.warmButton, in: Capsule())
+                .foregroundStyle(Theme.ink)
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
@@ -304,11 +337,12 @@ struct WeekdayPicker: View {
                 let on = selection.contains(day)
                 Button {
                     if on { selection.remove(day) } else { selection.insert(day) }
+                    Sfx.tap.play()
                 } label: {
                     Text(symbols[day - 1])
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: 38)
-                        .background(Circle().fill(on ? Color.orange : Color.white.opacity(0.08)))
+                        .background(Circle().fill(on ? Theme.amber : Color.white.opacity(0.08)))
                         .foregroundStyle(on ? Color.black : Color.secondary)
                 }
                 .buttonStyle(.plain)

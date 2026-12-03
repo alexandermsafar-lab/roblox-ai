@@ -11,7 +11,8 @@ struct GentleWakeApp: App {
                 .environment(store)
                 .environment(router)
                 .preferredColorScheme(.dark)
-                .tint(.orange)
+                .tint(Theme.amber)
+                .foregroundStyle(Theme.cream)
         }
     }
 }
