@@ -70,7 +70,7 @@ struct NightstandView: View {
         GeometryReader { geo in
             ZStack {
                 LinearGradient(
-                    colors: [Theme.sunriseColor(progress * 0.45), Theme.sunriseColor(progress * 0.95)],
+                    colors: [Theme.sunriseColor(progress * 0.3), Theme.sunriseColor(progress * 0.9)],
                     startPoint: .top,
                     endPoint: .bottom
                 )
@@ -192,7 +192,7 @@ struct NightstandView: View {
 
             Spacer()
 
-            HoldToConfirmButton(title: "I'm awake", action: wakeUp)
+            HoldToConfirmButton(title: "I'm awake", captionColor: Theme.ink.opacity(0.75), action: wakeUp)
                 .padding(.bottom, Theme.Space.l)
         }
     }
@@ -209,6 +209,8 @@ struct NightstandView: View {
         alarm = store.nextAlarm()
         if DemoMode.isActive {
             alarm = DemoMode.alarm(sunriseMinutes: store.sunriseMinutes)
+        }
+        if DemoMode.isActive && !DemoMode.isLive {
             voiceStarted = true
             if DemoMode.value == "wake" { ClaudeVoice.shared.showPreviewLine(DemoMode.sampleLine) }
             while !Task.isCancelled {

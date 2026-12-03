@@ -147,6 +147,7 @@ extension View {
 /// Claude off. With VoiceOver or Switch Control it becomes a normal button.
 struct HoldToConfirmButton: View {
     var title: String
+    var captionColor: Color = Theme.ivory.opacity(0.75)
     var duration: Double = 2
     var action: () -> Void
 
@@ -182,8 +183,8 @@ struct HoldToConfirmButton: View {
             }
 
             Text(assistive ? "Double-tap to confirm" : "Hold for 2 seconds")
-                .font(.footnote)
-                .foregroundStyle(Theme.ivory.opacity(0.75))
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(captionColor)
         }
         .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.5), trigger: holding) { _, new in new }
         .sensoryFeedback(.success, trigger: confirmations)

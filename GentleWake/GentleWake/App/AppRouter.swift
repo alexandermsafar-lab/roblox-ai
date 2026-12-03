@@ -12,7 +12,7 @@ final class AppRouter {
 
     var screen: Screen = {
         switch DemoMode.value {
-        case "night", "sunrise", "wake": return .nightstand
+        case "night", "sunrise", "wake", "live": return .nightstand
         case "morning": return .morning
         default: return .home
         }

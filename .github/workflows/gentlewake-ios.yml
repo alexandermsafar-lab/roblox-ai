@@ -24,7 +24,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Select newest Xcode
         run: |
@@ -89,6 +89,8 @@ jobs:
           if [ -z "$UDID" ]; then
             UDID=$(xcrun simctl list devices available | grep -m1 -oE "iPhone[^(]*\(([0-9A-F-]{36})\)" | grep -oE "[0-9A-F-]{36}")
           fi
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          echo "BUNDLE=$BUNDLE" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl ui "$UDID" appearance dark || true
@@ -102,8 +104,29 @@ jobs:
             xcrun simctl io "$UDID" screenshot "GentleWake/screenshots/$screen.png"
           done
 
+      - name: Live audio and voice smoke test
+        id: live
+        run: |
+          xcrun simctl terminate "$UDID" "$BUNDLE" || true
+          OUT=$(xcrun simctl launch --stdout="$PWD/live-stdout.log" --stderr="$PWD/live-stderr.log" "$UDID" "$BUNDLE" -GWDemo live)
+          PID=${OUT##*: }
+          echo "Launched pid $PID"
+          sleep 50
+          xcrun simctl io "$UDID" screenshot GentleWake/screenshots/live.png
+          LOGS=$(cat live-stdout.log live-stderr.log 2>/dev/null | tail -25 | python3 -c 'import sys; print(sys.stdin.read().replace("%","%25").replace("\n","%0A"))')
+          if kill -0 "$PID" 2>/dev/null; then
+            echo "::notice title=Live smoke test::Still running after 50 s with sound engine and voice. Log:%0A$LOGS"
+          else
+            echo "::error title=Live smoke test::App exited during the live audio test. Log:%0A$LOGS"
+            REPORT=$(ls -t ~/Library/Logs/DiagnosticReports/GentleWake* 2>/dev/null | head -1)
+            if [ -n "$REPORT" ]; then
+              head -c 7000 "$REPORT" | python3 -c 'import sys; print("::error title=Crash report::" + sys.stdin.read().replace("%","%25").replace("\n","%0A"))'
+            fi
+            exit 1
+          fi
+
       - name: Commit screenshots
-        if: steps.shots.outcome == 'success'
+        if: always() && steps.shots.outcome == 'success'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
