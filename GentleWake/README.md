@@ -1,0 +1,65 @@
+# GentleWake ☀️
+
+An iPhone alarm built to wake you at 7:00 **gradually and calmly, so you get up because you want to**, not jolted awake and grumpy.
+
+## How it wakes you up
+
+| Technique | What GentleWake does | Why it helps |
+|---|---|---|
+| **Sunrise light** | In Nightstand mode the screen sits pure black with a dim red clock. Over the 10–45 min before your alarm it glows deep red → orange → warm daylight. | Light before sound lowers melatonin, so you're mostly awake before the alarm. |
+| **Sound that rises from silence** | A live-generated soundscape (dawn birds, warm chimes, ocean, rain) fades in from zero on a curve that matches how ears hear loudness. | A sudden loud alarm sets off a stress response. A slow rise brings you up through light sleep. |
+| **Sleep-cycle bedtimes** | Suggests bedtimes that line up with whole 90-min sleep cycles before 7:00 (e.g. 21:45 / 23:15), plus an optional wind-down reminder. | Waking at the end of a cycle avoids the groggy, hit-by-a-truck feeling. |
+| **A reason to get up** | Each evening you write one thing you're looking forward to. It's the first thing you see in the morning. | Having something to look forward to makes getting up feel like your choice. |
+| **Kind morning ritual** | Water, daylight, a 1-minute guided breathing exercise with soft haptics, a stretch. No math puzzles, no shaking, no guilt. | These are the fastest ways to clear grogginess without coffee. |
+| **Consistency & streak** | Same time every day (weekends too, by default) with a gentle streak counter. | A steady wake time trains your body clock, so 7:00 starts to feel natural. |
+| **Fall-asleep sounds** | Optional soft rain that fades out over 30 minutes. | Helps you fall asleep sooner, so you get more of those cycles. |
+| **Backup alarm** | Uses Apple's **AlarmKit**, so a soft chime alarm rings at 7:00 even if the app is closed, the phone is on Silent, or Focus is on. Tapping **I'm awake** opens the morning ritual. | You're never late, even if you forget Nightstand mode. |
+
+## Nightly routine (about 30 seconds)
+
+1. Open GentleWake and type tomorrow's little reason to get up.
+2. Plug the phone in, screen up, on your nightstand.
+3. Tap **Start Nightstand mode**. You can lock the phone; the sunrise sound still plays. Leave it unlocked if you want the light too.
+4. Wake up with the sunrise, tap **I'm awake**, and do the morning ritual.
+
+## Install it on your iPhone
+
+You need a **Mac with Xcode 26 or newer** and an **iPhone on iOS 26 or newer** (AlarmKit was added in iOS 26).
+
+1. Download this folder to your Mac and double-click `GentleWake.xcodeproj`.
+2. In Xcode, click the **GentleWake** project → **GentleWake** target → **Signing & Capabilities**:
+   - **Team**: choose your Apple ID (Xcode → Settings → Accounts → add it if missing; a free account works).
+   - **Bundle Identifier**: change `com.CHANGEME.gentlewake` to something unique, e.g. `com.yourname.gentlewake`.
+3. Plug your iPhone in with a cable and pick it as the run destination at the top of Xcode.
+4. On the iPhone, turn on **Settings → Privacy & Security → Developer Mode** (it restarts the phone).
+5. Press **▶ Run**. If the iPhone says "Untrusted Developer", go to **Settings → General → VPN & Device Management** and trust your Apple ID.
+6. In the app, allow **Alarms** (and Notifications if you turn on the wind-down reminder).
+
+> With a **free** Apple ID, apps you install yourself stop working after 7 days. Plug in and press Run again to renew. A paid Apple Developer account ($99/year) lasts a year and lets you use TestFlight.
+
+## Good to know
+
+- **The sunrise needs Nightstand mode.** iOS doesn't let apps brighten the screen or play sound in the background unless they're already running. That's why Nightstand mode exists. The AlarmKit backup alarm doesn't need it.
+- Keep the phone **charging** overnight. The screen stays on but pure black, which uses very little power on OLED iPhones. The app warns you if it isn't plugged in.
+- Set **peak volume** lower than you'd think. The slow rise does the work.
+- To change the alarm sound, edit `tools/make_assets.py` and run `python3 tools/make_assets.py` (needs `numpy` and `Pillow`). It regenerates `gentle_wake.wav` and the app icon.
+
+## Project layout
+
+```
+GentleWake/
+├── GentleWake.xcodeproj
+├── Info.plist                  AlarmKit permission text, background audio
+├── GentleWake/
+│   ├── App/                    App entry point and screen router
+│   ├── Models/WakeStore.swift  Settings, streak, next-alarm maths
+│   ├── Services/
+│   │   ├── AlarmScheduler.swift  AlarmKit backup alarm
+│   │   ├── SoundEngine.swift     Real-time soundscape synthesizer
+│   │   └── BedtimeAdvisor.swift  Sleep-cycle bedtimes and wind-down reminder
+│   ├── Intents/                "I'm awake" opens the morning ritual
+│   ├── Views/                  Home, Nightstand (sunrise), Morning, Breathing
+│   ├── Assets.xcassets         App icon and accent colour
+│   └── gentle_wake.wav         Backup alarm sound
+└── tools/make_assets.py        Regenerates the sound and icon
+```
