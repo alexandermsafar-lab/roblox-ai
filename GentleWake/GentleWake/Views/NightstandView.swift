@@ -207,6 +207,21 @@ struct NightstandView: View {
     private func run() async {
         sessionStart = .now
         alarm = store.nextAlarm()
+        if DemoMode.isActive {
+            alarm = DemoMode.alarm(sunriseMinutes: store.sunriseMinutes)
+            voiceStarted = true
+            if DemoMode.value == "wake" { ClaudeVoice.shared.showPreviewLine(DemoMode.sampleLine) }
+            while !Task.isCancelled {
+                now = .now
+                if let alarm, let sunriseStart, phase == .sunrise {
+                    progress = now.timeIntervalSince(sunriseStart) / alarm.timeIntervalSince(sunriseStart)
+                } else {
+                    progress = phase == .awake ? 1 : 0
+                }
+                try? await Task.sleep(for: .seconds(1))
+            }
+            return
+        }
         UIApplication.shared.isIdleTimerDisabled = true
         UIDevice.current.isBatteryMonitoringEnabled = true
         originalBrightness = screen?.brightness

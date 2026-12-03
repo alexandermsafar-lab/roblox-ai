@@ -33,7 +33,10 @@ struct HomeView: View {
         }
         .task(id: store.alarmKey) { await store.syncAlarm() }
         .task(id: "\(store.windDownEnabled)-\(store.sleepCycles)-\(store.alarmKey)") { await store.syncWindDown() }
-        .onAppear { withAnimation(Theme.Motion.appear) { appeared = true } }
+        .onAppear {
+            withAnimation(Theme.Motion.appear) { appeared = true }
+            if DemoMode.value == "settings" { showSettings = true }
+        }
     }
 
     // MARK: Sections

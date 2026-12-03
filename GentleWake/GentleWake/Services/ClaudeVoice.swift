@@ -138,6 +138,11 @@ final class ClaudeVoice {
         currentLine = nil
     }
 
+    /// Shows a line on screen without speaking it (screenshot demo mode).
+    func showPreviewLine(_ line: String) {
+        currentLine = line
+    }
+
     // MARK: What Claude says
 
     static func line(_ n: Int, intention: String, now: Date = .now) -> String {

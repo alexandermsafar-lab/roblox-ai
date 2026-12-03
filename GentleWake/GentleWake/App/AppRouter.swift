@@ -10,7 +10,13 @@ final class AppRouter {
         case home, nightstand, morning
     }
 
-    var screen: Screen = .home
+    var screen: Screen = {
+        switch DemoMode.value {
+        case "night", "sunrise", "wake": return .nightstand
+        case "morning": return .morning
+        default: return .home
+        }
+    }()
 
     /// Set by the alarm's "I'm awake" button (an App Intent) so the app opens
     /// straight into the morning ritual instead of the settings screen.

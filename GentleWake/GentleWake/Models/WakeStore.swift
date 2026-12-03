@@ -75,7 +75,7 @@ final class WakeStore {
         sleepSoundsEnabled = d.object(forKey: "sleepSounds") as? Bool ?? true
         voiceEnabled = d.object(forKey: "voiceEnabled") as? Bool ?? true
         voiceIdentifier = d.string(forKey: ClaudeVoice.voiceIdentifierKey) ?? ""
-        intention = d.string(forKey: "intention") ?? ""
+        intention = DemoMode.isActive ? DemoMode.sampleNote : (d.string(forKey: "intention") ?? "")
         sleepCycles = d.object(forKey: "sleepCycles") as? Int ?? 5
         windDownEnabled = d.object(forKey: "windDown") as? Bool ?? false
         wakeLog = (d.array(forKey: "wakeLog") as? [Double] ?? []).map(Date.init(timeIntervalSince1970:))
@@ -138,6 +138,7 @@ final class WakeStore {
     // MARK: Side effects
 
     func syncAlarm() async {
+        guard !DemoMode.isActive else { alarmStatus = .scheduled; return }
         alarmStatus = .scheduling
         guard await AlarmScheduler.requestAuthorization() else {
             alarmStatus = .denied
@@ -160,6 +161,7 @@ final class WakeStore {
     /// moves to 10 minutes later as a safety net (it won't talk over Claude).
     /// The normal repeating alarm comes back when you leave Nightstand mode.
     func armNightstandBackup(for alarm: Date) async {
+        guard !DemoMode.isActive else { return }
         guard voiceEnabled, await AlarmScheduler.requestAuthorization() else { return }
         if let id = try? await AlarmScheduler.scheduleOnce(at: alarm.addingTimeInterval(10 * 60), replacing: alarmID) {
             alarmID = id
@@ -167,6 +169,7 @@ final class WakeStore {
     }
 
     func syncWindDown() async {
+        guard !DemoMode.isActive else { return }
         if windDownEnabled {
             let bedtime = BedtimeAdvisor.bedtimeMinutes(wakeHour: wakeHour, wakeMinute: wakeMinute, cycles: sleepCycles)
             let granted = await BedtimeAdvisor.scheduleWindDown(bedtimeMinutes: bedtime, cycles: sleepCycles)

@@ -1,0 +1,116 @@
+name: GentleWake iOS build
+
+# Compiles the GentleWake iPhone app on a macOS runner (no signing needed),
+# reports compiler errors as annotations, and on success commits simulator
+# screenshots of every screen to GentleWake/screenshots/.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'GentleWake/GentleWake/**'
+      - 'GentleWake/GentleWake.xcodeproj/**'
+      - 'GentleWake/Info.plist'
+      - '.github/workflows/gentlewake-ios.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gentlewake-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$XCODE" ]; then XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -1); fi
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+          echo "::notice title=Xcode::$(xcodebuild -version | tr '\n' ' ')"
+
+      - name: Build for iOS Simulator
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project GentleWake/GentleWake.xcodeproj \
+            -target GentleWake \
+            -sdk iphonesimulator \
+            -configuration Debug \
+            SYMROOT="$PWD/build" \
+            CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee build.log
+
+      - name: Report compiler errors
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import re
+          seen = set()
+          errors = []
+          for line in open("build.log", errors="replace"):
+              m = re.match(r"^(/[^:]+):(\d+):(\d+): error: (.*)$", line.rstrip())
+              if m and m.groups() not in seen:
+                  seen.add(m.groups())
+                  path, ln, col, msg = m.groups()
+                  rel = path.split("/GentleWake/", 1)[-1]
+                  rel = "GentleWake/" + rel if not rel.startswith("GentleWake") else rel
+                  errors.append(f"::error file={rel},line={ln},col={col}::{msg}")
+          for e in errors[:45]:
+              print(e)
+          if not errors:
+              tail = "".join(open("build.log", errors="replace").readlines()[-40:])
+              print("::error title=Build failed (no compiler errors found)::" + tail.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
+          PY
+
+      - name: Capture screenshots
+        id: shots
+        run: |
+          set -x
+          APP=$(find build -name "GentleWake.app" -path "*iphonesimulator*" | head -1)
+          BUNDLE=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$APP/Info.plist")
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          best = None
+          for runtime, devices in data.items():
+              if "iOS-26" not in runtime and "iOS-27" not in runtime:
+                  continue
+              for d in devices:
+                  if d["name"].startswith("iPhone") and "Pro" in d["name"] and "Max" not in d["name"]:
+                      best = d["udid"]
+          print(best or "")')
+          if [ -z "$UDID" ]; then
+            UDID=$(xcrun simctl list devices available | grep -m1 -oE "iPhone[^(]*\(([0-9A-F-]{36})\)" | grep -oE "[0-9A-F-]{36}")
+          fi
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl ui "$UDID" appearance dark || true
+          xcrun simctl status_bar "$UDID" override --time "21:41" --batteryState charged --batteryLevel 100 || true
+          xcrun simctl install "$UDID" "$APP"
+          mkdir -p GentleWake/screenshots
+          for screen in home settings night sunrise wake morning; do
+            xcrun simctl terminate "$UDID" "$BUNDLE" || true
+            xcrun simctl launch "$UDID" "$BUNDLE" -GWDemo "$screen"
+            sleep 6
+            xcrun simctl io "$UDID" screenshot "GentleWake/screenshots/$screen.png"
+          done
+
+      - name: Commit screenshots
+        if: steps.shots.outcome == 'success'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add GentleWake/screenshots
+          if ! git diff --cached --quiet; then
+            git commit -m "GentleWake: update simulator screenshots [skip ci]"
+            git pull --rebase origin "${GITHUB_REF_NAME}" || true
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+          echo "::notice title=Screenshots::Committed simulator screenshots"
